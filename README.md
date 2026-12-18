@@ -2,7 +2,7 @@
 
 (SILSOK: Second-life Sorting of Clothes with Low-cost Sensor Fusion)
 
-> POSCO 청년 AI·Big Data 아카데미 AI PROJECT A4조 · 2026년 12월 · 6인 팀
+> POSCO 청년 AI·Big Data 아카데미 AI PROJECT A4조 · 2026년 12월 · 6인 팀 · 🏆 **우수상**
 > **담당: 모델링 전반** (외관 검사·분광·현미경·정전용량 Model 선정, 센서 Fusion·Cascade 판정 설계와 평가)
 
 폐의류를 섬유 원료로 재활용하려면 오염된 옷을 빼고 소재별로 나눠야 합니다. 상용 자동 선별 설비는 수억 원대 근적외선(NIR) 분광 장비에 의존합니다. 이 프로젝트는 **약 147만 원짜리 저비용 센서 3종을 결합해서 소재 선별이 가능한지** 검증했습니다.
