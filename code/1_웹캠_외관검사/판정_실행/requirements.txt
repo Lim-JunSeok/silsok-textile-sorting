@@ -1,0 +1,4 @@
+ultralytics==8.4.226
+opencv-python>=4.8
+pillow>=10
+numpy
