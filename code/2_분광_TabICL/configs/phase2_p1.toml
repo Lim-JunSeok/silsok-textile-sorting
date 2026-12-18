@@ -1,0 +1,102 @@
+# SILSOK Phase 2 — P1 및 추가 연구 설정 (2026-12-11 작성, 결과를 보기 전에 고정).
+# 지시서 원문: prompts/2026-12-11_PHASE2_P1_SCOPE_AND_ADDITIONAL_RESEARCH.md
+# 결과를 본 뒤 이 파일을 바꾸지 않는다. 바꿔야 하면 새 파일과 새 Experiment ID로 한다.
+# 평가 쪽 섭동([stress.*])은 configs/phase2_p0.toml의 것을 그대로 쓴다(P0와 같은 조건에서 비교하기 위해).
+# 어떤 단계도 하이퍼파라미터를 탐색하지 않는다(E-034의 채널 선택만 Inner CV를 쓴다). 의류·재측정은 예측만 한다.
+
+[common]
+targets = ["major3", "minor5"]
+seed = 0
+# 세 쌍: 기존 최고(TabICL + 배치별 White 반사율), 견고 후보 1, 견고 후보 2
+pairs = [["tabicl", "refl_batch|identity"], ["tabicl", "refl_common|chip_norm_log"], ["lightgbm", "refl_batch|diff"]]
+
+# ---------------------------------------------------------------- E-031 (P1-1) 계층 분류
+[p1_1]
+experiment_id = "E-031"
+# 소분류 5종을 직접 맞히는 Flat 대 2단계. 1단계 = 천연/합성/혼방, 2단계 = 폴리/나일론, 면·나일론/면·폴리.
+# hard: 1단계 argmax로 간 가지의 2단계 확률만 쓴다. soft: P(소분류) = P(대분류) × P(소분류 | 대분류).
+# 대분류 지표는 소분류 확률을 대분류로 합쳐 계산한다. 단위는 소분류 목표 하나다.
+pairs = [["tabicl", "refl_batch|identity"], ["tabicl", "refl_common|chip_norm_log"], ["lightgbm", "refl_batch|diff"],
+         ["logreg", "refl_batch|identity"], ["logreg", "refl_common|chip_norm_log"]]
+arms = ["flat", "hard", "soft"]
+
+# ---------------------------------------------------------------- E-032 (P1-3) 반복 측정 기반 추론
+[p1_3]
+experiment_id = "E-032"
+# 원단의 반복 3회는 같은 놓임새에서 연속 측정한 것이다(독립 재배치가 아니다). 학습은 기존대로 대표값(3회 평균)으로 한다.
+# representative  기존 방식(대표값 = 3회 평균 스펙트럼. 평균 스펙트럼 방식과 같은 것이다)
+# single          반복 1회만 쓴 경우(3회 각각의 지표를 평균)
+# median_spectrum 채널별 중앙값 스펙트럼
+# prob_mean       3회 각각의 예측 확률 평균
+# quality_weighted 중앙값 스펙트럼에서 벗어난 정도(로그 비율 RMS)의 역수로 가중한 확률 평균
+# 불일치 기반 보류: 3회 예측이 모두 같을 때만 판정. 같은 Coverage의 확신도 기반 보류와 비교한다.
+# 독립 재배치는 재측정 10건(원래 측정 + 5차 재측정)뿐이다. 의류 조각 결합은 E-014·E-025에 있으므로 다시 하지 않는다.
+quality_eps = 1e-4
+
+# ---------------------------------------------------------------- E-033 (P1-4) Calibration Transfer 파일럿
+[p1_4]
+experiment_id = "E-033"
+# 재측정 10건(MASTER 5개, 각 2건). MASTER 하나를 빼고 나머지 4개(8쌍)로 보정을 적합해 뺀 MASTER의 2건에 적용한다.
+# 분류 모델은 그 MASTER가 평가 쪽인 Outer Fold의 학습 행으로 적합한다(보정 적합에 쓰는 8쌍은 라벨을 쓰지 않는다).
+# 보정은 그 표현의 기준 신호 영역에서 적합한다. 표본이 작아 성능 개선을 확정하지 않는다.
+methods = ["none", "global_gain", "chip_gain", "channel_gain", "slope_bias"]
+ridge_lambda = 1.0       # slope_bias: 기울기를 1 쪽으로 줄이는 벌점(고정)
+
+# ---------------------------------------------------------------- E-034 (P1-2) 견고 특징 선택
+[p1_2]
+experiment_id = "E-034"
+# 표현의 열(채널)을 Inner 3-Fold 전진 선택으로 고른다. 최종 모델 설정은 기본값 그대로다.
+# sel_clean : 기준 = Inner 정상 Macro F1
+# sel_robust: 기준 = (Inner 정상 Macro F1 + Inner 섭동 Macro F1 + Inner 정상 최저 클래스 재현율) / 3
+# 열 수는 경로에서 기준이 가장 높은 지점(동점이면 적은 쪽)으로 정한다.
+pairs = [["logreg", "refl_batch|identity"], ["logreg", "refl_common|chip_norm_log"], ["lightgbm", "refl_batch|diff"]]
+arms = ["all", "sel_clean", "sel_robust"]
+max_features = { logreg = 12, lightgbm = 8 }
+lightgbm_search_estimators = 50   # 선택 단계에서만 나무 수를 줄인다(연산량 제한). 최종 적합은 기본 300
+
+# ---------------------------------------------------------------- E-035~E-038 신경망 계열(추가 연구 A~D)
+[p1_nn]
+experiment_id = "E-035~E-038"
+features = ["refl_batch|identity", "refl_common|chip_norm_log"]
+# 공통 구조(고정, 탐색 없음): 표준화 → MLP 18→128→128→32(임베딩). AdamW, 조기 종료 없음. 시드 3개의 확률 평균.
+hidden = 128
+embedding = 32
+dropout = 0.1
+epochs = 150
+batch_size = 256
+lr = 1e-3
+weight_decay = 1e-4
+seeds = [0, 1, 2]
+pk_groups = 16          # 대조 학습 배치: MASTER 16개 × 시료 16개
+pk_samples = 16
+temperature = 0.1
+supcon_weight = 0.5
+triplet_margin = 0.2
+brightness_sd = 0.05    # P0-1 격자의 가장 큰 값. 탐색하지 않는다
+brightness_views = 8
+consistency_weight = 1.0
+comp_weight = 1.0
+
+# A. E-035 대조 학습. 임베딩만 학습한 방식은 학습 행 임베딩에 로지스틱 회귀를 얹어 분류한다.
+#   ce                기존 Classification Loss
+#   ce_pk             ce와 같되 배치를 대조 학습과 같은 MASTER 균형 표집으로(표집 효과를 따로 보기 위한 대조군)
+#   master_con        같은 MASTER = Positive, 나머지 전부 Negative
+#   master_con_fnmask 같은 MASTER = Positive, 다른 MASTER의 같은 소재는 Negative에서 제외
+#   supcon            같은 소재(목표 클래스) = Positive
+#   ce_supcon         ce + supcon_weight × supcon
+#   triplet           Batch-all Triplet(같은 소재 Positive, 다른 소재 Negative. Loss가 0보다 큰 조합의 평균)
+#                     처음에는 Batch-hard였으나 시험 실행(소분류, Fold 0)에서 임베딩이 무너져(Macro F1 0.096) 본 실행 전에 바꿨다
+# B. E-036 Prototype
+#   ncp                 표준화 특징 공간의 클래스 평균에 가장 가까운 클래스
+#   master_proto        MASTER 평균들 중 가장 가까운 것의 클래스
+#   metric_ncp          supcon 임베딩 공간의 클래스 평균
+#   metric_master_proto supcon 임베딩 공간의 MASTER 평균
+# C. E-037 Multi-task(혼용률은 학습의 보조 목표로만 쓰고 추론 입력으로 주지 않는다. 혼용률이 없는 행은 보조 Loss에서 뺀다)
+#   multi_cls       대분류 + 소분류 머리
+#   multi_cls_comp  대분류 + 소분류 + 면·폴리·나일론 구성비(원단 메타데이터 값)
+# D. E-038 Consistency(전체 밝기만)
+#   ce_bright       밝기 증강 행에도 ce
+#   ce_consistency  ce + consistency_weight × KL(정상 예측 ‖ 밝기 증강 예측)
+arms = ["ce", "ce_pk", "master_con", "master_con_fnmask", "supcon", "ce_supcon", "triplet",
+        "ncp", "master_proto", "metric_ncp", "metric_master_proto",
+        "multi_cls", "multi_cls_comp", "ce_bright", "ce_consistency"]

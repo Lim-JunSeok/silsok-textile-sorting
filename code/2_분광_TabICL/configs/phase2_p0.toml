@@ -1,0 +1,68 @@
+# SILSOK Phase 2 — P0 실험 설정 (2026-12-11 작성, 결과를 보기 전에 고정).
+# 지시서 원문: prompts/2026-12-11_PHASE2_ROBUST_SPECTRAL_CLASSIFICATION.md, prompts/2026-12-11_PHASE2_CLOSED_DATASET_UPDATE.md
+# 결과를 본 뒤 이 파일을 바꾸지 않는다. 바꿔야 하면 새 파일과 새 Experiment ID로 한다.
+
+[common]
+targets = ["major3", "minor5"]
+folds = "splits/folds_v1_master.csv (기존 공통 Outer 5 / Inner 3, MASTER 그룹)"
+seed = 0
+# 모델 설정은 고정한다(E-020과 같은 값). P0-1·P0-3에서 Inner CV는 증강 설정만 고른다.
+models = ["logreg", "extratrees", "lightgbm", "tabicl"]
+base_features = ["refl_batch|identity", "refl_common|identity"]
+
+# 평가 쪽 섭동(Outer 평가 행에만 적용). 크기는 Phase 1 기록에서 가져온 고정값이며 평가 데이터에서 추정하지 않는다.
+#   white_other : 평가 시료를 1~4차 중 자기 배치가 아닌 임의 배치의 White로 나눈 것처럼 바꾼다(E-006 D2, E-020 white_swap)
+#   chip_gain   : 칩별 배율 exp(N(0, sd)) (E-020 chip_stress, E-009의 22-28 규모)
+#   channel_gain: 채널별 배율 exp(N(0, sd)) (E-024의 1~2% 이득 변화)
+#   brightness  : 전체 배율 exp(N(0, sd))
+[stress.outer]
+white_other = { draws = 3 }
+chip_gain = { sd = 0.05, draws = 3 }
+channel_gain = { sd = 0.02, draws = 3 }
+brightness = { sd = 0.10, draws = 1 }
+
+[stress.inner]
+white_other = { draws = 1 }
+chip_gain = { sd = 0.05, draws = 1 }
+channel_gain = { sd = 0.02, draws = 1 }
+
+# ---------------------------------------------------------------- E-028 (P0-1) 물리 기반 증강
+[p0_1]
+experiment_id = "E-028"
+# Inner 선택 기준(사전 고정): 0.5 × Inner 정상 Macro F1 + 0.5 × Inner 섭동 Macro F1(stress.inner 세 종류의 평균).
+# 동점이면 배수가 작은 쪽, 그다음 강도가 작은 쪽, 증강 없음이 가장 우선.
+selection = "0.5*clean_macro_f1 + 0.5*perturbed_macro_f1"
+ratios = [1, 2, 5]            # 원본 대비 합성 행의 배수(원본은 항상 포함)
+strengths = [0.02, 0.05]      # B·C·D·G의 로그 배율 표준편차. Phase 1의 White 변화 0.3~4%, 칩 단위 치우침 ≤2.6%, 22-28 놓임새 규모 5%에서 정함
+repeat_scales = [1.0, 3.0]    # E: 그 시료 자신의 3회 반복 상대 표준편차에 곱하는 배수(1 = 관측된 크기)
+# 증강 종류
+#   none         A 증강 없음
+#   brightness   B 전체 밝기: 모든 채널에 같은 배율
+#   chip_gain    C 칩별 배율(AS72651/2/3)
+#   channel_gain D 채널별 배율
+#   repeat_noise E 반복 측정 노이즈: 그 시료의 반복 3회에서 구한 채널별 상대 표준편차만큼의 정규 잡음(같은 위치 연속 측정)
+#   white_diff   F 학습 배치 White 차이: 학습 행에 있는 두 배치의 White − Dark 비 (W_b'/W_b)^u, u~U(0,1) 을 배율로 건다
+#   composite    G 복합: B(s)·C(s)·D(s/2)·E(1배)·F(확률 0.5)
+kinds = ["none", "brightness", "chip_gain", "channel_gain", "repeat_noise", "white_diff", "composite"]
+# 기존 견고 후보(E-022)에도 같은 증강 격자를 적용해 비교한다.
+extra_pairs = [["tabicl", "refl_common|chip_norm_log"], ["lightgbm", "refl_batch|diff"]]
+
+# ---------------------------------------------------------------- E-029 (P0-2) 견고 후보 Nested CV 재평가
+[p0_2]
+experiment_id = "E-029"
+# (a) 고정 후보의 Outer 평가: E-028의 증강 없음(A) 결과를 쓴다.
+# (b) 후보 2의 LightGBM 하이퍼파라미터를 Inner CV(정상 Macro F1)로 고르는 Nested CV. TabICL은 고를 값이 없다.
+lightgbm_trials = 15
+# (c) 선택 절차의 Inner 재현(축약): E-020 격자 40개 표현 × 4개 모델에서 Outer Fold마다 Inner 3-Fold만으로 후보를 다시 고른다.
+#     기준은 D-056의 C1·C3·C4·C5 를 Inner 적합 모델로 계산한 것. C2(나일론 배치 제외 재학습)와 C6(LOGO-6 재학습)은 연산량 때문에 뺀다.
+replay_models = ["logreg", "lda", "lightgbm", "tabicl"]
+replay_eligible_margin = 0.10
+replay_criteria = ["inner_macro_f1_major3", "chip_stress_accuracy_retained", "white_swap_changed", "adapt6_fabric_only_mean_p_true"]
+
+# ---------------------------------------------------------------- E-030 (P0-3) MASTER 균형 학습
+[p0_3]
+experiment_id = "E-030"
+# none: 가중 없음 / class: 클래스 총합 같게 / master: MASTER 총합 같게 / class_master: 클래스 총합 같게, 클래스 안에서 MASTER 총합 같게
+schemes = ["none", "class", "master", "class_master"]
+# sample_weight를 받는 모델(logreg, extratrees, lightgbm)은 가중치로, TabICL은 학습 Fold 안에서 가중 복원 추출(같은 행 수)로 한다.
+resample_models = ["tabicl"]

@@ -1,0 +1,63 @@
+# SILSOK 분광 모델 배포 설정 v1 (2026-12-11 작성, 결과를 보기 전에 고정). E-039.
+# 지시서 원문: prompts/2026-12-11_DEPLOYMENT_AND_MULTIMODAL_HANDOFF.md
+# 새 모델 연구가 아니다. 이미 평가한 조합을 고정 설정으로 배포하고, 그 설정의 OOF·보정·보류 기준을 만든다.
+# 하이퍼파라미터 탐색 없음. 의류 14벌과 재측정 10건은 예측만 하고 어떤 선택에도 쓰지 않는다.
+
+package_version = "1.0.0"
+experiment_id = "E-039"
+seed = 0
+targets = ["major3", "minor5"]
+
+# 모델 설정은 Phase 2의 고정 설정과 같다(silsok.phase2.make_model): TabICL 기본값·random_state 0, LightGBM 300그루·학습률 0.1·잎 31.
+[models.tabicl_batch_white]
+backend = "tabicl"
+feature = "refl_batch|identity"
+description = "기존 원단 교차검증 최고 성능. TabICL + 배치별 White 반사율. 측정 때의 White로 나눈 반사율을 그대로 쓴다. Calibration 배치 효과가 점수에 섞여 있다"
+
+[models.tabicl_common_white]
+backend = "tabicl"
+feature = "refl_common|identity"
+description = "공통 White 기반. TabICL + 공통 White(1~4차 평균) 반사율. 다른 White로 Calibration해도 입력이 같다"
+
+[models.tabicl_robust]
+backend = "tabicl"
+feature = "refl_common|chip_norm_log"
+description = "Calibration 견고성 중심(견고 후보 1). TabICL + 공통 White 반사율 + 칩별 로그 정규화. White 교체와 칩 단위 배율에 무관하다"
+
+[models.lightgbm_common_white]
+backend = "lightgbm"
+feature = "refl_common|identity"
+description = "경량(CPU). LightGBM + 공통 White 반사율. Phase 1 경량 추천의 고정 설정판"
+
+[models.lightgbm_batch_diff]
+backend = "lightgbm"
+feature = "refl_batch|diff"
+description = "경량(CPU), 견고 후보 2. LightGBM + 배치별 White 반사율의 이웃 채널 차. 교차검증 점수는 경량 중 가장 높지만 White가 바뀌면 예측이 바뀐다"
+
+[hierarchical]
+# E-031: TabICL + 배치별 White 소분류에서 +0.015 [−0.003, 0.041], 다른 조합에서는 −0.014~+0.003. 개선이 검증되지 않았다.
+included = false
+reason = "E-031에서 차이의 95% 구간이 0을 포함하고 다른 조합에서는 음수였다. 배포 모델에 넣지 않고 OOF 확률만 융합 패키지에 참고로 싣는다"
+
+[train_scopes.fabric]
+sources = ["fabric"]
+description = "기존 원단 1,678개(52 MASTER) 전체. 기본 버전"
+
+[train_scopes.fabric_garment6]
+sources = ["fabric", "garment_adapt"]
+description = "원단 1,678개 + 추가 학습용 의류 6벌(G1, G2, G6, G9, G11, G13)의 30조각. 별도 버전. 의류 라벨은 사용자 확인(L2)"
+
+[calibration]
+method = "temperature"            # p^(1/T) 재정규화. 예측 클래스는 바뀌지 않는다
+deployed_fit = "원단 Outer OOF 1,678행 전체(고정 설정)로 음의 로그 가능도를 최소화"
+evaluation_fit = "Outer Fold k의 T는 그 Fold 학습 영역의 Inner OOF로만 적합해 Outer k 평가 행에 적용(평가 행을 보지 않는다)"
+log_t_bounds = [-3.0, 3.0]
+fabric_garment6 = "원단 버전의 T와 임계값을 그대로 쓴다(의류에는 OOF가 없다)"
+
+[abstain]
+score = "보정된 최대 확률"
+rules = ["acc95", "cov80"]        # D-061의 정의 그대로
+default_rule = "acc95"
+target_accuracy = 0.95
+coverage_goal = 0.80
+min_coverage_fallback = 0.05

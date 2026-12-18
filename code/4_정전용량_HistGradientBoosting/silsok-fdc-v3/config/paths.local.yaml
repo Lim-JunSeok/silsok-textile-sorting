@@ -1,0 +1,8 @@
+# 워크스테이션별 경로(이전 패키지용). config.yaml·modeling.yaml은 고정 설정이라 바꾸지 않고, 경로만 여기서 덮어쓴다.
+# 상대경로는 프로젝트 루트(silsok-fdc-v3/) 기준. 폴더 배치를 바꾸면 이 파일만 고친다. 지우면 원래 설정의 절대경로를 쓴다.
+input:
+  spectral_path: ../../00_source_data/SILSOK_ANALYSIS_TRANSFER/SILSOK_COMPLETE
+  master_xlsx: ../../00_source_data/fdc_reference/SILSOK_MASTER_ID_3.xlsx
+  garment_xlsx: ../../00_source_data/fdc_reference/SILSOK_GARMENT_ID.xlsx
+splits:
+  reuse_spectral_outer: ../../30_spectral/silsok-analysis/splits/folds_v1_samples.csv

@@ -1,0 +1,102 @@
+# 의류 추가 학습 실험의 사전 등록 프로토콜 v3 (2026-12-11 00:10 KST 작성).
+# E-015(사전 고정 설정 3개, 방식 A~D) · E-016(모델 전체, Nested 기록 설정)에 쓴다. v2 프로토콜(E-012)은 그대로 둔다.
+# 이 파일은 아래 "새로 계산되는 결과"를 보기 전에 커밋한다. 결과를 본 뒤 바꾸지 않는다.
+#
+# [이미 본 것 — 숨기지 않는다]
+#  - 라벨 버전 L2에서 G1~G10의 소재는 Excel 가정값과 같다(상태만 "사용자 확인"으로 바뀜). 그래서 E-012 잠정 실행의
+#    방식 A(원단만)·B(원단+의류)·의류만 수치는 로지스틱 회귀·LightGBM·TabICL 고정 설정에 대해 이미 관찰됐다.
+#  - E-011에서 고정 원단 모델 15종의 의류 14벌 예측도 이미 관찰됐다.
+#  따라서 시험용 8벌은 "완전히 새로운 독립 외부 테스트"가 아니다. 새 독립 최종 테스트에는 추가 의류가 필요하다.
+# [이 파일로 처음 고정하는 것] 방식 C(가중), 방식 D(제한적 Domain Adaptation), E-016의 모델 전체 비교, 견고 후보 파이프라인 평가 규칙.
+# 시험용 8벌은 전처리 파라미터·하이퍼파라미터·특징·모델·가중치·임계값 선택에 쓰지 않는다.
+
+protocol_version = "v3"
+experiment_ids = ["E-015", "E-016"]
+data_version = "v2"
+garment_label_version = "L2"
+unit = "garment"
+
+[primary_split]                      # v2 프로토콜(D-041)의 분할 그대로. 다시 뽑지 않는다.
+adapt = ["G1", "G2", "G6", "G9", "G11", "G13"]
+test = ["G3", "G4", "G5", "G7", "G8", "G10", "G12", "G14"]
+
+[sensitivity]                        # 방식 A·B·의류만에 한해 분할 운을 본다(v2와 같은 10개 분할). 주 결과를 대체하지 않는다.
+n_splits = 10
+seed_base = 20261211
+split_seed = 20261210
+adapt_garments_per_class = 2
+
+[whites]
+per_batch = "배치별 White로 나눈 반사율(의류는 5차 White)"
+common = "1~4차 평균 White로 나눈 반사율(원단·의류 모두 같은 기준, 5차 White는 평균에 넣지 않음)"
+
+[metrics]
+targets = ["major3", "minor5"]
+primary = "garments_correct"          # 시험용 8벌 중 맞힌 벌 수(조각 5개의 확률 평균으로 한 벌을 판정). 비율은 항상 n/8과 함께 적는다.
+secondary = ["piece_accuracy(40조각)", "piece_macro_f1_present_classes", "piece_macro_f1_all_training_classes",
+             "piece_balanced_accuracy_present_classes", "per_class_garments_correct"]
+# 소분류에서 시험용 의류에 있는 클래스는 cotton, polyester, cotton_polyester 셋뿐이다.
+# "있는 클래스 기준 Macro F1"과 "학습 클래스 5개 기준 Macro F1"을 따로 계산하고 이름을 섞지 않는다.
+
+# ----------------------------------------------------------------------------------------------- E-015
+[e015]
+description = "원단 데이터로 정해 둔 고정 설정 3개(v2 프로토콜과 같음)에서 방식 A~D와 의류만을 같은 시험용 8벌로 견준다."
+seed = 0
+hyperparameters = "기본값(silsok.models의 defaults)"
+
+[[e015.models]]
+key = "logreg"
+signal = "refl|standard"
+[[e015.models]]
+key = "lightgbm"
+signal = "refl|original"
+[[e015.models]]
+key = "tabicl"
+signal = "refl|l2"
+
+[e015.arms]
+A_fabric_only = "기존 원단 1,678개로만 학습"
+B_fabric_plus_adapt = "원단 + 추가 학습용 의류 30조각(가중치 1)"
+C_fabric_plus_adapt_weighted = "원단 + 추가 학습용 의류 조각을 w번 복제(모든 모델에 같은 방식). w는 아래 규칙으로 학습 데이터 안에서만 고른다"
+D1_importance_weighted = "공변량 이동 보정: 원단 행을 '의류와 닮은 정도'로 가중 재표집한 뒤 의류 30조각을 더해 학습"
+D2_output_recalibration = "원단만 학습한 모델의 출력 로그 확률을 추가 학습용 의류 30조각으로 다시 보정(다항 로지스틱)"
+adapt_only = "추가 학습용 의류 30조각만으로 학습(원단 없음)"
+
+[e015.arm_C]
+candidate_weights = [3, 10, 30, 100]  # w=1은 방식 B
+selection = "추가 학습용 6벌 안에서 한 벌씩 빼기: 원단 + 나머지 5벌(w번 복제)로 학습해 빠진 한 벌의 5조각을 예측. 30조각의 평균 로그 손실이 가장 작은 w. 동률이면 작은 w. 모델·목표·White마다 따로 고른다."
+uses_test_garments = false
+
+[e015.arm_D1]
+domain_classifier = "LogisticRegression(C=1.0, class_weight='balanced', max_iter=3000) on StandardScaler(해당 White의 상대 반사율 18채널). 원단 1,678행=0, 추가 학습용 의류 30조각=1. 의류의 소재 라벨은 쓰지 않는다."
+weights = "원단 행의 가중치 = p/(1-p). 99번째 백분위로 자르고 평균 1로 맞춘다. 유효 표본 수(ESS)를 함께 기록한다."
+realisation = "원단 1,678행을 가중치 비례 확률로 1,678번 복원 추출(numpy default_rng(0)) + 의류 30조각(가중치 1)."
+tuning = "없음"
+
+[e015.arm_D2]
+calibrator = "LogisticRegression(C=1.0, max_iter=3000) on log(clip(원단 모델 확률, 1e-6, 1)). 추가 학습용 의류 30조각으로만 적합."
+note = "소분류에서는 추가 학습용 의류에 있는 세 클래스(면, 폴리, 면·폴리)만 출력할 수 있다. 원단 모델 자체는 바뀌지 않는다."
+tuning = "없음"
+
+[e015.fabric_retention]
+description = "방식 A·B·C·D1을 기존 Outer 5-Fold에서도 돌린다: 각 Fold의 학습 원단에만 의류 30조각을 더하고(같은 규칙), 빠져 있던 원단 MASTER를 평가한다. D2는 원단 모델을 바꾸지 않으므로 원단 성능 변화가 정의되지 않는다(의류 영역 전용 보정)."
+weight_for_arm_C = "전체 원단으로 고른 w를 그대로 쓴다(Fold마다 다시 고르지 않는다. 고르는 기준은 의류 조각의 로그 손실뿐이다)."
+
+[e015.robust_candidates]
+description = "configs/robust_pipeline_candidates.toml(E-022에서 원단 데이터와 추가 학습용 6벌의 내부 검증만으로 고정)이 만들어지면, 그 후보들을 방식 A·B로 시험용 8벌에 한 번만 평가한다. 파일이 없으면 평가하지 않는다. 시험용 8벌 결과로 후보를 고치거나 다시 고르지 않는다."
+
+# ----------------------------------------------------------------------------------------------- E-016
+[e016]
+description = "후보 모델 전체(Dummy 포함 16종)에서 의류 추가 학습 전후와 기존 원단 성능 유지 여부를 본다."
+models = "silsok.models.MODELS 전체"
+configuration = "Nested CV(E-003 배치별 White, E-008 공통 White)가 Outer Fold마다 기록한 신호 조합·하이퍼파라미터·시드. 다시 고르지 않는다(D-040과 같은 '고정' 정의)."
+arm_A = "Fold k의 학습 원단으로 적합(기존 고정 모델과 같음)"
+arm_B = "Fold k의 학습 원단 + 추가 학습용 의류 30조각으로 적합"
+garment_prediction = "다섯 Fold 모델의 확률 평균 → 조각 5개의 확률 평균 → 의류 한 벌의 예측(D-040과 같은 규칙)"
+fabric_prediction = "각 Fold 모델이 그 Fold에서 빠져 있던 원단 MASTER를 예측. A와 B를 같은 실행에서 다시 적합해 견준다."
+group_validation = "조기 종료용 검증 세트를 MASTER 단위로 떼는 모델(RealMLP, TabM, 1D-CNN)에는 의류 ID를 그룹으로 넘긴다."
+
+[rules]
+reproducibility_rows_in_training = false
+test_garments_used_for_selection = false
+composition_pct_of_G1_to_G10 = "미확인. 100%로 기록하지 않는다."

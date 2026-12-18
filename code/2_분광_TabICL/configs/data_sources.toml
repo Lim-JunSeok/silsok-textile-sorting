@@ -1,0 +1,129 @@
+# 데이터 버전 등록부. 원본은 읽기 전용 입력이며 이 저장소로 복사하지 않는다.
+# 새 버전(v2 등)은 새 테이블을 추가하는 방식으로만 연동한다. 기존 버전 항목은 수정하지 않는다.
+# 경로는 환경변수(env_override)로 바꿀 수 있다.
+
+[v1]
+description = "기존 원단 1,678 COLOR / 52 MASTER 최종 계측 스냅샷 (2026-12-10 16:41 KST)"
+root = "/home/piai/바탕화면/AI/1. 프로젝트/SILSOK_ANALYSIS_TRANSFER"
+env_override = "SILSOK_SOURCE_V1"
+data_role = "fabric_train_pool"
+split_group_column = "group_id"   # MASTER_ID
+
+[v1.files]
+manifest = "FILE_MANIFEST.csv"
+sqlite = "data/raw/laboratory_backup_Final.sqlite"
+excel = "data/metadata/SILSOK_MASTER_ID_2.xlsx"
+csv_dir = "data/raw/csv"
+
+[v1.expected_sha256]
+manifest = "5a2dff6a54646b44b4b3718e3e0719d3e94c729100e92b7cbaeaa78a7022b7aa"
+sqlite = "39bbcddc3422eab75bedcd1407836e1d5b0ccf02251a37e28fe6b7a144cefa19"
+excel = "401972ca425eab997565d68ba6b03bcf0ed8475456afde28c88b80f7b7c87785"
+
+[v1.expected_counts]
+manifest_files = 178
+samples = 1678
+groups = 52
+tasks_complete = 1678
+runs_total = 1749
+frames_total = 5539
+valid_sample_runs = 1681
+valid_sample_frames = 5043
+representative_frames = 5034
+calibrations = 8
+sessions = 7
+snr_unevaluated_run_channels = 10407
+
+[v1.expected_csv_rows]
+"audit.csv" = 3553
+"calibrations.csv" = 8
+"color_integration_status.csv" = 1678
+"imports.csv" = 1
+"missing_tasks.csv" = 0
+"presets.csv" = 13
+"production.csv" = 1
+"remeasure_queue.csv" = 3
+"response_errors.csv" = 12
+"runs.csv" = 1749
+"samples.csv" = 1678
+"sessions.csv" = 7
+"spectra_features.csv" = 1681
+"spectra_raw.csv" = 5539
+"spectra_valid.csv" = 5043
+"task_features.csv" = 1678
+"task_progress.csv" = 1678
+"work_sessions.csv" = 1
+
+# ---------------------------------------------------------------------------------------------------------
+# v2: 최종 수집 스냅샷. v1의 원단 1,678개를 그대로 포함하고 의류 14벌 x 5조각 = 70개(PRODUCTION Task)와
+# 기존 원단 재현성 재측정 10개(PRELIMINARY Run)가 추가됐다. 2026-12-10 등록.
+# - 패키지 안에 manifest가 없어, 받은 ZIP에서 만든 manifest를 저장소에 두고 ZIP 해시와 함께 고정한다.
+# - 사용자가 v1 폴더 안에 압축을 풀었다. v1 검증은 이 폴더를 v1의 파일로 세지 않는다(source_verify가 자동 제외).
+# - 파생 데이터 data/derived/v2에는 새로 추가된 것(의류, 재현성)만 둔다. 학습용 원단과 Fold는 계속 v1을 쓴다.
+
+[v2]
+description = "최종 수집: 기존 원단 1,678 + 의류 70(14벌) + 재현성 재측정 10, Calibration 11개"
+root = "/home/piai/바탕화면/AI/1. 프로젝트/SILSOK_ANALYSIS_TRANSFER/SILSOK_COMPLETE"
+archive = "/home/piai/바탕화면/AI/1. 프로젝트/SILSOK_COMPLETE.zip"
+env_override = "SILSOK_SOURCE_V2"
+extends = "v1"
+manifest_in_repo = "configs/manifests/v2_FILE_MANIFEST.csv"
+data_role = "garment_external"          # 의류 70개의 기본 역할. 재현성 10개는 reproducibility_check(학습 금지)
+split_group_column = "group_id"         # 의류 ID(G1~G14)
+new_calibration_id = "75ba1a5df7cc41ad90d5fa89e6669b97"
+closing_calibration_id = "74505096d5384b98b6f3bb34ef719671"   # 측정 종료 뒤 PTFE 확인용 Calibration
+reproducibility_mapping = "configs/reproducibility_mapping_v2.csv"
+# DB imports.content 해시(가져온 순서): v1의 원단 Excel, 의류 Excel
+expected_imports_sha256 = [
+  "401972ca425eab997565d68ba6b03bcf0ed8475456afde28c88b80f7b7c87785",
+  "f973767e07795528c5e5ef94acef11cc9926d682c26c7edd12edb60c25aea735",
+]
+
+[v2.files]
+sqlite = "laboratory_backup_Final_COMPLETE.sqlite"
+excel = "SILSOK_MASTER_ID_3.xlsx"       # 의류 전용 Excel. 원단 정답은 v1의 Excel(SILSOK_MASTER_ID_2.xlsx)
+csv_dir = "."
+
+[v2.expected_sha256]
+archive = "d58c00bf2b3cd72fc96642dd120c40a6473a4ac167e9fbc2bf34ad99603edf3f"
+manifest = "e891e24c2236d90a8fea49382e925ff918c534beac4992fa20003740c015e646"
+sqlite = "8a21a34e97e9ed2c4533d1e00d3d44b7de63766ee922be71dff48611de928e36"
+excel = "f973767e07795528c5e5ef94acef11cc9926d682c26c7edd12edb60c25aea735"
+
+[v2.expected_counts]
+manifest_files = 22
+samples = 1748
+groups = 66
+tasks_complete = 1748
+runs_total = 1837
+frames_total = 5843
+valid_sample_runs = 1752
+valid_sample_frames = 5256
+representative_frames = 5244
+calibrations = 11
+sessions = 9
+snr_unevaluated_run_channels = 10661
+preliminary_sample_runs = 10
+garment_samples = 70
+garment_groups = 14
+
+[v2.expected_csv_rows]
+"09_원단별_Cali_검증.csv" = 144
+"audit.csv" = 3739
+"calibrations.csv" = 11
+"color_integration_status.csv" = 1748
+"imports.csv" = 2
+"missing_tasks.csv" = 0
+"presets.csv" = 13
+"production.csv" = 1
+"remeasure_queue.csv" = 4
+"response_errors.csv" = 14
+"runs.csv" = 1837
+"samples.csv" = 1748
+"sessions.csv" = 9
+"spectra_features.csv" = 1762
+"spectra_raw.csv" = 5843
+"spectra_valid.csv" = 5286
+"task_features.csv" = 1748
+"task_progress.csv" = 1748
+"work_sessions.csv" = 1

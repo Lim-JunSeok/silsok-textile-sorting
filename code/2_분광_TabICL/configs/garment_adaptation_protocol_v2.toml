@@ -1,0 +1,52 @@
+# E-012 의류 추가 학습 실험의 사전 등록 프로토콜 (2026-12-10 작성, 어떤 의류 결과도 보기 전에 고정).
+# 이 파일의 내용은 결과를 본 뒤 바꾸지 않는다. 바꿔야 하면 새 파일(…_v3 등)과 새 Experiment ID로 한다.
+# 확정 실행은 14벌 모두의 소재 라벨이 확인된 뒤에만 한다. 그 전에는 --provisional 로 코드 점검만 한다.
+
+experiment_id = "E-012"
+data_version = "v2"
+unit = "garment"                      # 분할 단위는 의류 한 벌(MASTER). 한 벌에서 자른 5조각은 항상 같은 쪽에 둔다.
+split_seed = 20261210                 # config.FOLD_SEED 와 같다
+adapt_garments_per_class = 2          # 기록된 소분류(면/폴리/면·폴리)별로 2벌씩 추가 학습용
+
+# 주 분할: split_seed 로 기록 라벨 층화 추출한 결과를 명시해 둔다(스크립트가 다시 뽑아 일치를 확인한다).
+# 라벨이 확인 과정에서 바뀌어도 분할은 다시 뽑지 않는다. 그때는 클래스 구성이 달라졌다는 사실을 결과에 적는다.
+[primary_split]
+adapt = ["G1", "G2", "G6", "G9", "G11", "G13"]
+test = ["G3", "G4", "G5", "G7", "G8", "G10", "G12", "G14"]
+
+# 보조: 분할 운에 얼마나 좌우되는지 보기 위한 반복 분할(같은 층화 규칙, 시드만 다름). 주 결과를 대체하지 않는다.
+[sensitivity]
+n_splits = 10
+seed_base = 20261211
+
+# 모델과 신호는 원단 데이터만으로 정해졌던 것을 그대로 쓴다. 하이퍼파라미터는 기본값, 시드 0.
+# tabicl 의 refl|l2 는 원단 Nested CV의 내부 Fold가 10번 모두 고른 조합이다(의류는 선택에 쓰이지 않았다).
+[[models]]
+key = "logreg"
+signal = "refl|standard"
+[[models]]
+key = "lightgbm"
+signal = "refl|original"
+[[models]]
+key = "tabicl"
+signal = "refl|l2"
+
+[arms]
+fabric_only = "기존 원단 1,678개로만 학습 (추가 학습 전)"
+fabric_plus_adapt = "기존 원단 + 추가 학습용 의류 조각 (추가 학습 후)"
+adapt_only = "추가 학습용 의류 조각만 (원단 없이)"
+# 세 방식 모두 같은 시험용 의류(primary_split.test)에서 평가한다.
+
+[whites]
+per_batch = "배치별 White로 나눈 반사율(의류는 5차 White)"
+common = "1~4차 평균 White로 나눈 반사율(원단·의류 모두 같은 기준)"
+
+[metrics]
+primary = "garment_accuracy"          # 의류 단위(조각 5개의 확률 평균)
+secondary = ["piece_accuracy", "piece_macro_f1", "piece_balanced_accuracy"]
+targets = ["major3", "minor5"]
+
+[rules]
+reproducibility_rows_in_training = false
+test_garments_used_for_selection = false
+definitive_requires_all_labels_confirmed = true

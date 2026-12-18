@@ -1,0 +1,5 @@
+# Baseline memo에서 확인되는 배선 변경 시각만 적는다. 메모에 없는 사건은 추가하지 않는다.
+events:
+  - {time: "2026-12-11T23:12:45+09:00", memo: "전선 끊어져서 base다시 잡음", source: "baseline.csv memo (BL20261211-231245-…-1152)"}
+  - {time: "2026-12-11T23:24:23+09:00", memo: "연결 불안정", source: "baseline.csv memo (BL20261211-232423-…-1182)"}
+  - {time: "2026-12-12T17:38:36+09:00", memo: "base line 6 - 9 왔다갔다 하는 듯", source: "baseline.csv memo (BL20261212-173836-…-0034)"}

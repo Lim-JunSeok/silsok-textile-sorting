@@ -1,0 +1,68 @@
+# E-022 견고한 후보 파이프라인 (2026-12-11 작성). 시험용 의류 8벌(G3,G4,G5,G7,G8,G10,G12,G14)의 어떤 결과도 보기 전에 고정했다.
+# 이 파일은 결과를 본 뒤 바꾸지 않는다. 바꿔야 하면 새 파일과 새 Experiment ID로 한다.
+# 선택 규칙과 근거: scripts/summarize_feature_study.py 머리말(D-056), reports/feature_study_v1/candidate_ranking.csv
+
+experiment_id = "E-022"
+selection_pool = "E-020 격자(전체 18채널) 160개 조합 중 자격 32개"
+selection_data = "기존 원단 1,678개(Outer 5-Fold 예측, 나일론 배치 제외, 섭동 시험) + 추가 학습용 의류 6벌(G1,G2,G6,G9,G11,G13)"
+not_used_for_selection = "재현성 원단 10개의 결과, 시험용 의류 8벌(읽지 않음)"
+selection_rule = "자격(대분류 CV Macro F1 >= 최고 - 0.10) 안에서 C1~C6 순위 평균이 가장 좋은 조합. 후보 2는 다른 계열(CPU 모델 대 TabICL)에서 같은 규칙"
+caveat = "C1은 외부 Fold 점수라 고른 조합의 CV 점수는 낙관적으로 치우친다. 추가 학습용 6벌은 모두 흰색·5차 배치 하나다."
+
+# 사용법 (silsok.robust_pipeline):
+#   from silsok import features as ft, robust_pipeline as rp
+#   from silsok.experiment import Data
+#   cand = rp.load_candidates()[i]
+#   data = Data(target)                                   # white='per_batch', region='all18' 그대로 (공통 White 변환은 features가 한다)
+#   src_fabric = ft.source_from_data(data)
+#   src_new = ft.source_from_frame(frame)                  # v2 의류·재측정 행. calibration_batch_no로 그 배치 White를 붙인다
+#   pipe = rp.RobustPipeline(cand, device).fit(src_fabric, data.y)
+#   proba = pipe.predict_proba(src_new, len(data.classes)) # 열 순서 = data.classes
+#   의류를 학습에 더할 때: rp.RobustPipeline(cand).fit(ft.concat_sources(src_fabric, src_adapt), np.concatenate([data.y, y_adapt]))
+#   Outer Fold 모델: src_fabric.take(train_rows), data.y[train_rows] 로 적합
+
+[[candidates]]
+name = "candidate_1"
+feature = "refl_common|chip_norm_log"
+base = "refl_common"
+white = "common(1~4차 평균 White)"
+transform = "chip_norm_log"
+subset = "all18"
+model = "tabicl"
+hyperparameters = "TabICLClassifier 기본값(공개 가중치 BSD-3, random_state=0), GPU 또는 CPU"
+n_features = 18
+transform_meaning = "칩마다 ln(x) − 그 칩의 평균 ln(x). chip_norm의 로그 영역판."
+invariant_to = "칩별 배율(전체 배율 포함)"
+mean_rank = 10.42
+cv_macro_f1_major3 = 0.8474
+cv_macro_f1_minor5 = 0.7734
+nylon_batch3_holdout_called_nylon_minor5 = 0.6212
+chip_stress_accuracy_retained = 1.0000
+white_swap_prediction_changed = 0.0000
+adapt_fabric_only_mean_p_true = 0.3419
+adapt_fabric_only_garments_correct_of_6 = 2
+adapt_logo6_mean_p_true = 0.3491
+adapt_logo6_garments_correct_of_6 = 3
+
+[[candidates]]
+name = "candidate_2"
+feature = "refl_batch|diff"
+base = "refl_batch"
+white = "per_batch"
+transform = "diff"
+subset = "all18"
+model = "lightgbm"
+hyperparameters = "LGBMClassifier(n_estimators=300, learning_rate=0.1, num_leaves=31, subsample_freq=1, random_state=0), CPU 1 thread"
+n_features = 17
+transform_meaning = "이웃 채널 차 x[i+1] − x[i]. 공통 오프셋 제거. 간격이 고르지 않아 도함수가 아니다."
+invariant_to = "공통 오프셋"
+mean_rank = 18.33
+cv_macro_f1_major3 = 0.8198
+cv_macro_f1_minor5 = 0.7451
+nylon_batch3_holdout_called_nylon_minor5 = 0.3395
+chip_stress_accuracy_retained = 0.8240
+white_swap_prediction_changed = 0.2734
+adapt_fabric_only_mean_p_true = 0.4732
+adapt_fabric_only_garments_correct_of_6 = 2
+adapt_logo6_mean_p_true = 0.3256
+adapt_logo6_garments_correct_of_6 = 2

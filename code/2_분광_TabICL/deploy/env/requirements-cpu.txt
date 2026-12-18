@@ -1,0 +1,8 @@
+# CPU 추론 환경. Python 3.12에서 검증했다. torch는 CPU 전용 휠을 받는다(설치 스크립트가 --extra-index-url을 붙인다).
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+torch==2.15.0+cpu
+tabicl==2.2.1

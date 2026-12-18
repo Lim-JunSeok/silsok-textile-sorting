@@ -65,8 +65,9 @@
 | 경로 | 내용 |
 |---|---|
 | `code/1_웹캠_외관검사/` | 얼룩·단추·부자재 YOLO26s 학습·평가, 판정 기준 선정, 실시간 판정(`판정_실행/main.py`) |
+| `code/2_분광_TabICL/` | 분광 반사율 변환·Chip 정규화, 표 형태 Model 16종 비교, TabICL 채택 파이프라인(`configs/deploy_v1.toml`), 실시간 예측 패키지(`deploy/`) |
 | `code/3_현미경_YOLO26m-cls/` | 현미경 Data 구성, Model 비교, 실시간 판정 |
-| `code/4_정전용량_Fusion입력/` | 정전용량 Model을 공통 Fold로 다시 학습해 Fusion 입력 생성 |
+| `code/4_정전용량_HistGradientBoosting/` | 계측 구간 분리·기준값 보정·특징 계산, Model 9종 비교(`silsok-fdc-v3/scripts/s08_dielectric_only.py`), Fusion 입력용 재학습(`Fusion_입력용_재학습/diel_oof.py`) |
 | `code/5_Fusion_WeightedLateFusion_Cascade/` | Temperature Scaling, Weighted Late Fusion, Cascade, Fusion 방식 비교 |
 | `figs/` | README 그림 |
 | `reports/` | 최종 보고서, 최종 발표 자료 (PDF) |
@@ -75,10 +76,11 @@ Fusion 실행 순서: `prep_streams.py` → `micro_stream.py` → `fusion.py` �
 
 ## 포함되지 않은 것
 
-- **분광(TabICL)·정전용량 분석 패키지 전체**: 팀 공동 작업 저장소의 코드라 이 저장소에는 넣지 않았습니다. 방법과 결과는 보고서에 정리돼 있습니다.
 - **Data와 학습된 Model 가중치**: 직접 측정한 센서 Data, 사진, `.pt` 파일은 용량 문제로 제외했습니다.
 - 코드 안의 경로(`/home/piai/silsok/...`)는 아카데미 GPU 서버 기준입니다.
 
 ## 실행 환경
 
 Python 3, NVIDIA GPU, `ultralytics==8.4.226`, `opencv-python`, `scikit-learn`, `pandas`, `numpy`
+
+분광 환경은 `code/2_분광_TabICL/pyproject.toml`과 `deploy/env/requirements-*.txt`에 있습니다.

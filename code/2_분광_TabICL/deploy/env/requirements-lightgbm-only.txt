@@ -1,0 +1,4 @@
+# LightGBM 모델만 쓸 때(lightgbm_common_white, lightgbm_batch_diff). torch·tabicl이 필요 없다.
+numpy==2.5.5
+scipy==1.18.1
+lightgbm==4.7.0

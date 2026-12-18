@@ -1,0 +1,7 @@
+# GPU(CUDA) 추론 환경. Python 3.12에서 검증했다. torch 기본 PyPI 휠은 CUDA 포함판이다(NVIDIA 드라이버 필요).
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+torch==2.15.0
+tabicl==2.2.1

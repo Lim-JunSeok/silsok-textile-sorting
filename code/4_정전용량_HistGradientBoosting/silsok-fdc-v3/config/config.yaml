@@ -1,0 +1,83 @@
+# SILSOK FDC1004 v3 설정. 2026-12-12 실행 전 고정. 바꾸면 CHANGELOG.md에 사유를 적고 S1부터 다시 실행한다.
+# 임계값은 검토 단계에서 라벨 없이 본 분포(의류 run 포함)를 근거로 정했다(계획 v3 §0.1-6).
+input:
+  zip_path: data_raw/SILSOK_FDC_DATA_20261212_이현석_2.zip
+  zip_sha256: 9edccd01a3ba13e36d28af77f8496ee0e1a51fe3cb5924653fc770c47dd4c056
+  expect: {samples: 1748, swatches: 1678, garments: 70, runs: 1884,
+           baselines: 153, pilots: 11, frames: 204080, valid_repeat_frames: 202995,
+           masters: 52, garment_groups: 14}
+  # 분광·ID 참고 자료(읽기 전용). 없으면 null. 현미경은 받은 파일이 없다.
+  spectral_path: "/home/piai/바탕화면/AI/1. 프로젝트/유전율/SILSOK_COMPLETE"
+  microscope_path: null
+  master_xlsx: "/home/piai/바탕화면/AI/1. 프로젝트/유전율/SILSOK_MASTER_ID_3.xlsx"
+  garment_xlsx: "/home/piai/바탕화면/AI/1. 프로젝트/유전율/SILSOK_GARMENT_ID.xlsx"
+
+segments:
+  tau_jump_pf: 0.5
+  tau_jump_sensitivity: [0.3, 0.5, 1.0]
+  min_segment_frames: 3
+  merge_level_pf: 0.3
+  stable_min_fraction: 0.60
+  stable_max_mad_pf: 0.05
+
+epochs:
+  max_gap_min: 20
+  split_on: [device_boot_id, config_version, capdac_mode, session_id]
+  tau_state_pf: 1.5
+  tau_state_sensitivity: [1.0, 1.5, 2.0]
+  w_assign_pf: 2.0
+  w_assign_sensitivity: [1.5, 2.0, 2.5]
+  second_anchor_margin_pf: 1.5
+  unanchored_min_runs: 5
+
+baselines:
+  local_k: 3
+  pair_offset_min_pairs: 5
+
+variants:
+  primary: [V3, R3]
+  trim_fractions: [0.10, 0.20]
+  z3_min_masters: 3
+  z3_min_samples: 30
+
+aggregate:
+  primary_policy: A2
+  conf_step: {A: 1.0, B: 0.8, C_candidate: 0.3, C_none: 0.0}
+  repeat_pairs_min: 10
+
+validity:
+  t2_ratio_max: 1.1
+  t3_factor: 2.0
+  icc_min: 0.5
+  bootstrap: 2000
+  t4_min_per_state: 6
+  # 감도 식별: 세 추정의 95% 구간이 모두 겹치고, 각 구간의 상대 반폭이 이 값 이하일 때만 식별로 본다.
+  # (구간이 넓어서 겹치는 경우를 식별로 잘못 판정하지 않기 위한 조건. S6 실행 전에 추가)
+  gain_max_rel_halfwidth: 0.25
+  # 특징 분류 기준 (S6 실행 전 고정)
+  feature_roles:
+    blank_strong_eps2: 0.26      # Baseline run에서 구간·상태 요인의 Kruskal–Wallis ε² (큰 효과)
+    blank_strong_rho: 0.5        # Baseline run에서 레벨과의 |Spearman|
+    blank_weak_eps2: 0.13
+    blank_weak_rho: 0.3
+    effect_min_abs_delta: 0.147  # 시료 대 같은 상태 Baseline의 |Cliff's delta| (작은 효과 기준)
+    alpha: 0.01
+    min_baselines_per_group: 3
+    min_samples_per_group: 10
+
+runtime:
+  n_jobs: 8
+  seed: 20261212
+
+cv:
+  outer_folds: 5
+  inner_folds: 4
+  repeats: 10
+  seed: 20261212
+  bootstrap: 2000
+  permutations: 1000
+
+fusion:
+  diel_weights: [0.0, 0.025, 0.05, 0.10, 0.15, 0.20, 0.30, 0.50]
+  modality_dropout_p: [0.3, 0.5]
+  deep_seeds: 5
